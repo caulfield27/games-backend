@@ -3,6 +3,9 @@ import { controllers } from "../controllers/controllers";
 import battleshipWs from "../webSocket/battleship-ws";
 import chessWs from "../webSocket/chess-ws";
 import { apiRoutes } from "../routes/routes";
+import { sendResponse } from "../utils/sendResponse";
+
+const MAX_BODY_BYTES = 16 * 1024;
 
 const server = http.createServer(
   (req: IncomingMessage, res: ServerResponse) => {
@@ -16,8 +19,11 @@ const server = http.createServer(
         "Access-Control-Allow-Headers",
         "Content-Type, Authorization",
       );
+      res.setHeader("Access-Control-Expose-Headers", "Retry-After");
 
-      if (req.method === "OPTIONS") {
+      const { method } = req;
+
+      if (method === "OPTIONS") {
         res.writeHead(204);
         res.end();
         return;
@@ -26,40 +32,59 @@ const server = http.createServer(
       const parsedUrl = new URL(req.url || "", `http://${req.headers.host}`);
       const pathname = parsedUrl.pathname;
 
-      if (!pathname || !controllers[pathname]) {
-        res.writeHead(404);
-        res.end();
+      const route = controllers[pathname];
+      const handler = route?.[method!];
+
+      if (!handler) {
+        sendResponse(
+          route ? 405 : 404,
+          {
+            message: route ? "Invalid method for this endpoint" : "Not found",
+          },
+          res,
+        );
         return;
       }
 
-      if (
-        req.method === "POST" ||
-        req.method === "PUT" ||
-        req.method === "PATCH"
-      ) {
-        const body: string[] = [];
-        req.on("data", (chunk) => {
+      if (method === "POST" || method === "PUT" || method === "PATCH") {
+        const body: Buffer[] = [];
+        let size = 0;
+        let isTooLarge = false;
+        req.on("data", (chunk: Buffer) => {
+          size += chunk.length;
+          if (size > MAX_BODY_BYTES) {
+            isTooLarge = true;
+            return;
+          }
           body.push(chunk);
         });
         req.on("end", () => {
+          if (isTooLarge) {
+            sendResponse(413, { message: "Слишком большой запрос" }, res);
+            return;
+          }
+
+          let data: unknown;
           try {
-            const data = JSON.parse(body.join(""));
-            controllers[pathname](req, res, data);
+            data = JSON.parse(Buffer.concat(body).toString("utf8"));
+          } catch {
+            sendResponse(400, { message: "Неверно сформирован запрос" }, res);
+            return;
+          }
+
+          try {
+            handler(req, res, data);
           } catch (e: any) {
             console.error(e);
-            res.writeHead(500, {
-              "content-type": "application/json",
-            });
-            res.end(JSON.stringify({ message: e?.message ?? "" }));
-            return;
+            sendResponse(500, { message: "Ошибка сервера" }, res);
           }
         });
       } else {
-        controllers[pathname](req, res);
-      };
+        handler(req, res);
+      }
     } catch (e) {
-      res.writeHead(500);
-      res.end("Ошибка сервера");
+      console.error(e);
+      sendResponse(500, { message: "Ошибка сервера" }, res);
     }
   },
 );

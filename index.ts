@@ -1,3 +1,3 @@
 import dotenv from "dotenv";
-import './servers/server';
 dotenv.config();
+import './servers/server';

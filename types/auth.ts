@@ -19,3 +19,13 @@ interface User{
 }
 
 export {LoginPayload, RegisterPayload, User};
+
+/** Payload of the access token issued on login. */
+interface AuthUser {
+    id: number;
+    username: string;
+    email: string | null;
+    avatar: string | null;
+}
+
+export {AuthUser};

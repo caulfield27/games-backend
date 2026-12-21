@@ -3,8 +3,10 @@
   "version": "1.0.0",
   "main": "server.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
-    "start": "ts-node index.ts"
+    "start": "ts-node index.ts",
+    "migrate:up": "ts-node db/migrate.ts up",
+    "migrate:down": "ts-node db/migrate.ts down",
+    "migrate:status": "ts-node db/migrate.ts status"
   },
   "keywords": [],
   "author": "",
