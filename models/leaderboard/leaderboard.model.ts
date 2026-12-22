@@ -22,7 +22,8 @@ function boardSql(game: GameId, period: Period): string {
           FROM leaderboard_best b
           LEFT JOIN LATERAL (
             SELECT r.lines, r.level FROM score_results r
-             WHERE r.user_id = b.user_id AND r.game = b.game AND r.score = b.value
+             WHERE r.user_id = b.user_id AND r.game = b.game AND r.variant = b.variant
+               AND r.score = b.value
              ORDER BY r.created_at LIMIT 1) d ON true
          WHERE b.game = $1 AND b.variant = $2`;
     }
@@ -30,7 +31,7 @@ function boardSql(game: GameId, period: Period): string {
       SELECT DISTINCT ON (r.user_id) r.user_id, r.score AS value,
              r.created_at AS achieved_at, r.lines AS d1, r.level AS d2
         FROM score_results r
-       WHERE r.game = $1 AND $2 = '' AND r.created_at >= ${WEEK}
+       WHERE r.game = $1 AND r.variant = $2 AND r.created_at >= ${WEEK}
        ORDER BY r.user_id, r.score ${dir}, r.created_at`;
   }
 
@@ -183,7 +184,7 @@ export async function selectMyStats(game: GameId, userId: number) {
       [userId, game],
     );
     const recent = await pool.query(
-      `SELECT score, lines, level, duration_ms, created_at FROM score_results
+      `SELECT score, variant, lines, level, duration_ms, created_at FROM score_results
         WHERE user_id = $1 AND game = $2 ORDER BY created_at DESC LIMIT 10`,
       [userId, game],
     );
@@ -199,6 +200,7 @@ export async function selectMyStats(game: GameId, userId: number) {
       recent: recent.rows.map((r) => ({
         score: r.score,
         ...(game === "tetris" ? { lines: r.lines, level: r.level } : {}),
+        ...(game === "math" ? { variant: r.variant } : {}),
         durationMs: r.duration_ms,
         playedAt: r.created_at,
       })),

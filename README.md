@@ -84,6 +84,7 @@ Database down or slower than 2 s → `503 { "message": "База данных н
 | `memory` | `easy` \| `medium` \| `hard` \| `gigachad` | timed | win time in ms | lower |
 | `chess` | `bot` \| `online` | match | number of wins | higher |
 | `battleship` | `online` | match | number of wins | higher |
+| `math` | `arithmetic` \| `equations` \| `fractions` \| `logic` | score | score (game modes of the math trainer) | higher |
 
 Ties: whoever reached the value first ranks higher. Each user has exactly one
 entry per board; the full history is kept separately for statistics.
@@ -104,6 +105,7 @@ Body by result kind (`durationMs` = how long the play-through took):
 // score
 { "game": "tetris", "sessionId": "uuid", "score": 1200, "lines": 9, "level": 1, "durationMs": 95000 }
 { "game": "flappy", "sessionId": "uuid", "score": 17, "durationMs": 30000 }
+{ "game": "math", "variant": "equations", "sessionId": "uuid", "score": 340, "durationMs": 120000 }
 // timed (timeMs only for a win; hintsUsed only and always for minesweeper)
 { "game": "minesweeper", "variant": "hard", "sessionId": "uuid", "outcome": "win", "timeMs": 81000, "hintsUsed": 1, "durationMs": 81000 }
 { "game": "memory", "variant": "easy", "sessionId": "uuid", "outcome": "loss", "durationMs": 60000 }
@@ -181,7 +183,8 @@ real. It only rejects what is impossible and makes forging harder:
 - per-game plausibility (`utils/gameRules.ts`): tetris score ≤ 200 × lines × level,
   level ≤ 1 + lines / 11, ≤ 2 lines/s; flappy ≤ 1 pipe/s; minesweeper 1–999 s and
   hints within the level limit; memory within the level timer and ≥ 0.6 s per pair;
-  chess/battleship wins not faster than 4 s / 10 s;
+  chess/battleship wins not faster than 4 s / 10 s; math score a multiple of 5 and
+  ≤ 180 points/s (migration `002_math` adds `score_results.variant`);
 - rate limits (in process memory: with several server instances each counts separately).
 
 A forged request with plausible numbers that waits long enough will pass.

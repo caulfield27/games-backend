@@ -6,7 +6,8 @@ export type GameId =
   | "minesweeper"
   | "memory"
   | "chess"
-  | "battleship";
+  | "battleship"
+  | "math";
 
 export type TimedOutcome = "win" | "loss";
 export type MatchOutcome = "win" | "loss" | "draw";

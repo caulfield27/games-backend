@@ -55,9 +55,9 @@ export async function rankOnBoard(
 async function insertHistory(client: PoolClient, userId: number, result: GameResult) {
   if (result.kind === "score") {
     await client.query(
-      `INSERT INTO score_results (user_id, game, score, lines, level, duration_ms)
-       VALUES ($1, $2, $3, $4, $5, $6)`,
-      [userId, result.game, result.score, result.lines, result.level, result.durationMs],
+      `INSERT INTO score_results (user_id, game, variant, score, lines, level, duration_ms)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+      [userId, result.game, result.variant, result.score, result.lines, result.level, result.durationMs],
     );
   } else if (result.kind === "timed") {
     await client.query(

@@ -23,6 +23,7 @@ export const GAME_RULES: Record<GameId, GameRule> = {
   memory: { kind: "timed", variants: ["easy", "medium", "hard", "gigachad"], order: "asc" },
   chess: { kind: "match", variants: ["bot", "online"], order: "desc" },
   battleship: { kind: "match", variants: ["online"], order: "desc" },
+  math: { kind: "score", variants: ["arithmetic", "equations", "fractions", "logic"], order: "desc" },
 };
 
 /** Minesweeper: each used hint adds this to the ranked time. */
@@ -50,6 +51,10 @@ const TETRIS_MIN_MS_PER_LINE = 500;
 const FLAPPY_MAX_SCORE = 100_000;
 /** Pipes are ~1.4 s apart at 130 px/s; 1 s per pipe leaves headroom. */
 const FLAPPY_MIN_MS_PER_PIPE = 1_000;
+/** Math trainer: at most 90 points per answer (10 × level 3 × combo 3), always a multiple of 5. */
+const MATH_MAX_SCORE = 1_000_000;
+/** A correct answer takes a player at least ~0.5 s: ≤ 180 points per second. */
+const MATH_MAX_POINTS_PER_SEC = 180;
 const MIN_WIN_MS: Record<string, number> = { chess: 4_000, battleship: 10_000 };
 
 export function isGameId(value: unknown): value is GameId {
@@ -96,7 +101,9 @@ export function parseResult(body: any): { result?: GameResult; errors: FieldErro
   const kind = GAME_RULES[game].kind;
 
   if (kind === "score") {
-    if (!isInt(body.score, 0, game === "tetris" ? TETRIS_MAX_SCORE : FLAPPY_MAX_SCORE)) {
+    const maxScore =
+      game === "tetris" ? TETRIS_MAX_SCORE : game === "math" ? MATH_MAX_SCORE : FLAPPY_MAX_SCORE;
+    if (!isInt(body.score, 0, maxScore)) {
       errors.score = "Неверное количество очков";
     }
     let lines: number | null = null;
@@ -165,6 +172,14 @@ export function checkPlausibility(result: GameResult, elapsedMs: number): FieldE
 
   if (result.kind === "score" && result.game === "flappy") {
     if (result.score * FLAPPY_MIN_MS_PER_PIPE > result.durationMs + CLOCK_TOLERANCE_MS) {
+      errors.score = "Слишком много очков за такое время";
+    }
+  }
+
+  if (result.kind === "score" && result.game === "math") {
+    if (result.score % 5 !== 0) {
+      errors.score = "Неверное количество очков";
+    } else if (result.score > ((result.durationMs + CLOCK_TOLERANCE_MS) / 1000) * MATH_MAX_POINTS_PER_SEC) {
       errors.score = "Слишком много очков за такое время";
     }
   }
